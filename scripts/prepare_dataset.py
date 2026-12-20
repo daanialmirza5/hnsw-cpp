@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import shutil
 import sys
 import urllib.request
 from pathlib import Path
@@ -64,8 +65,14 @@ def main() -> int:
     out.mkdir(parents=True, exist_ok=True)
     hdf5 = args.out / f"{args.name}.hdf5"
     if not hdf5.exists():
-        print(f"downloading {URL.format(name=args.name)}", flush=True)
-        urllib.request.urlretrieve(URL.format(name=args.name), hdf5)
+        url = URL.format(name=args.name)
+        print(f"downloading {url}", flush=True)
+        # The host rejects Python's default User-Agent, so name the client.
+        request = urllib.request.Request(url, headers={"User-Agent": "hnsw-cpp-benchmark/0.1"})
+        partial = hdf5.with_suffix(".part")
+        with urllib.request.urlopen(request) as response, partial.open("wb") as f:
+            shutil.copyfileobj(response, f, length=1 << 20)
+        partial.rename(hdf5)
 
     metric = DATASETS[args.name]
     with h5py.File(hdf5, "r") as f:
