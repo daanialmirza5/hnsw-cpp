@@ -1,0 +1,6 @@
+{
+  "cpu": "Intel(R) Xeon(R) 6975P-C",
+  "cores": 4,
+  "os": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
+  "compiler": "c++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0"
+}

@@ -1,8 +1,8 @@
 build/
 build-*/
-data/
-results/
-report/
+/data/
+/results/
+/report/
 __pycache__/
 *.pyc
 .venv/
