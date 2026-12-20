@@ -1,13 +1,14 @@
 // Distance kernels used by the index.
 //
-// Every kernel has a portable scalar version. When the compiler targets AVX2
-// (`-mavx2` on GCC/Clang, `/arch:AVX2` on MSVC) the vectorised versions are
-// used instead; FMA is used only when the compiler says it is available.
+// Every kernel has a portable scalar version. The widest instruction set the
+// compiler targets is used instead: AVX-512F (e.g. `-march=native` on a recent
+// Xeon or EPYC), then AVX2 (`-mavx2`, `/arch:AVX2`). FMA is used with AVX2 only
+// when the compiler says it is available.
 #pragma once
 
 #include <cstddef>
 
-#if defined(__AVX2__)
+#if defined(__AVX2__) || defined(__AVX512F__)
 #include <immintrin.h>
 #endif
 
@@ -98,11 +99,69 @@ inline float dot_avx2(const float* a, const float* b, std::size_t dim) {
 }
 #endif
 
+#if defined(__AVX512F__)
+// The tail (dim % 16 elements) uses a masked load, so there is no scalar loop.
+inline __mmask16 tail_mask(std::size_t remaining) {
+    return static_cast<__mmask16>((1u << remaining) - 1u);
+}
+
+inline float l2_sq_avx512(const float* a, const float* b, std::size_t dim) {
+    __m512 acc0 = _mm512_setzero_ps();
+    __m512 acc1 = _mm512_setzero_ps();
+    std::size_t i = 0;
+    for (; i + 32 <= dim; i += 32) {
+        const __m512 d0 = _mm512_sub_ps(_mm512_loadu_ps(a + i), _mm512_loadu_ps(b + i));
+        const __m512 d1 = _mm512_sub_ps(_mm512_loadu_ps(a + i + 16), _mm512_loadu_ps(b + i + 16));
+        acc0 = _mm512_fmadd_ps(d0, d0, acc0);
+        acc1 = _mm512_fmadd_ps(d1, d1, acc1);
+    }
+    for (; i + 16 <= dim; i += 16) {
+        const __m512 d0 = _mm512_sub_ps(_mm512_loadu_ps(a + i), _mm512_loadu_ps(b + i));
+        acc0 = _mm512_fmadd_ps(d0, d0, acc0);
+    }
+    if (i < dim) {
+        const __mmask16 m = tail_mask(dim - i);
+        const __m512 d0 = _mm512_sub_ps(_mm512_maskz_loadu_ps(m, a + i), _mm512_maskz_loadu_ps(m, b + i));
+        acc1 = _mm512_fmadd_ps(d0, d0, acc1);
+    }
+    return _mm512_reduce_add_ps(_mm512_add_ps(acc0, acc1));
+}
+
+inline float dot_avx512(const float* a, const float* b, std::size_t dim) {
+    __m512 acc0 = _mm512_setzero_ps();
+    __m512 acc1 = _mm512_setzero_ps();
+    std::size_t i = 0;
+    for (; i + 32 <= dim; i += 32) {
+        acc0 = _mm512_fmadd_ps(_mm512_loadu_ps(a + i), _mm512_loadu_ps(b + i), acc0);
+        acc1 = _mm512_fmadd_ps(_mm512_loadu_ps(a + i + 16), _mm512_loadu_ps(b + i + 16), acc1);
+    }
+    for (; i + 16 <= dim; i += 16) {
+        acc0 = _mm512_fmadd_ps(_mm512_loadu_ps(a + i), _mm512_loadu_ps(b + i), acc0);
+    }
+    if (i < dim) {
+        const __mmask16 m = tail_mask(dim - i);
+        acc1 = _mm512_fmadd_ps(_mm512_maskz_loadu_ps(m, a + i), _mm512_maskz_loadu_ps(m, b + i), acc1);
+    }
+    return _mm512_reduce_add_ps(_mm512_add_ps(acc0, acc1));
+}
+#endif
+
 }  // namespace detail
 
-/// True when the AVX2 kernels were compiled in.
+/// Name of the distance kernels compiled in: "avx512", "avx2" or "scalar".
+constexpr const char* simd_name() {
+#if defined(__AVX512F__)
+    return "avx512";
+#elif defined(__AVX2__)
+    return "avx2";
+#else
+    return "scalar";
+#endif
+}
+
+/// True when any SIMD kernels were compiled in.
 constexpr bool simd_enabled() {
-#if defined(__AVX2__)
+#if defined(__AVX2__) || defined(__AVX512F__)
     return true;
 #else
     return false;
@@ -110,7 +169,9 @@ constexpr bool simd_enabled() {
 }
 
 inline float l2_sq(const float* a, const float* b, std::size_t dim) {
-#if defined(__AVX2__)
+#if defined(__AVX512F__)
+    return detail::l2_sq_avx512(a, b, dim);
+#elif defined(__AVX2__)
     return detail::l2_sq_avx2(a, b, dim);
 #else
     return detail::l2_sq_scalar(a, b, dim);
@@ -118,7 +179,9 @@ inline float l2_sq(const float* a, const float* b, std::size_t dim) {
 }
 
 inline float dot(const float* a, const float* b, std::size_t dim) {
-#if defined(__AVX2__)
+#if defined(__AVX512F__)
+    return detail::dot_avx512(a, b, dim);
+#elif defined(__AVX2__)
     return detail::dot_avx2(a, b, dim);
 #else
     return detail::dot_scalar(a, b, dim);

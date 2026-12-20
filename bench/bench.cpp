@@ -86,7 +86,7 @@ int main(int argc, char** argv) {
         if (queries.cols != base.cols) throw std::runtime_error("query and base dimensions differ");
         if (gt.rows != queries.rows || gt.cols < args.k) throw std::runtime_error("ground truth does not match queries/k");
         std::fprintf(stderr, "%s: base %zu x %zu, %zu queries, SIMD %s\n", args.name.c_str(), base.rows, base.cols,
-                     queries.rows, hnsw::simd_enabled() ? "AVX2" : "scalar");
+                     queries.rows, hnsw::simd_name());
 
         hnsw::IndexParams params;
         params.M = args.M;
@@ -144,7 +144,7 @@ int main(int argc, char** argv) {
             << ", \"k\": " << args.k << ",\n"
             << "  \"metric\": \"" << (args.metric == hnsw::Metric::L2 ? "l2" : "ip") << "\",\n"
             << "  \"M\": " << args.M << ", \"ef_construction\": " << args.efc << ",\n"
-            << "  \"simd\": \"" << (hnsw::simd_enabled() ? "avx2" : "scalar") << "\",\n"
+            << "  \"simd\": \"" << hnsw::simd_name() << "\",\n"
             << "  \"build_seconds\": " << build_s << ",\n"
             << "  \"index_bytes\": " << index.memory_bytes() << ",\n"
             << "  \"brute_force_qps\": " << brute_qps << ",\n"

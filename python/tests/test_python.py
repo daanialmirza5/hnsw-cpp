@@ -151,4 +151,4 @@ def test_repr_and_properties(dataset):
     _, _, index, _ = dataset
     assert "dim=24" in repr(index) and "size=3000" in repr(index)
     assert index.max_level >= 1 and index.memory_bytes > 3000 * 24 * 4
-    assert hnsw_cpp.simd in ("avx2", "scalar")
+    assert hnsw_cpp.simd in ("avx512", "avx2", "scalar")

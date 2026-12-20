@@ -90,6 +90,7 @@ def main() -> int:
         machine_path = args.results / f"{dataset}.machine.json"
         machine = json.loads(machine_path.read_text()) if machine_path.exists() else None
         where = f" Machine: {machine['cpu']}, {machine['cores']} vCPU, {machine['compiler']}." if machine else ""
+        where += f" hnsw-cpp kernels: {ours.get('simd', 'unknown')}."
 
         lines += [
             f"## {dataset}",

@@ -313,7 +313,7 @@ int main() {
         {"add from the index's own storage", test_add_from_own_storage},
         {"invalid parameters", test_invalid_params},
     };
-    std::printf("SIMD kernels: %s\n", hnsw::simd_enabled() ? "AVX2" : "scalar");
+    std::printf("SIMD kernels: %s\n", hnsw::simd_name());
     for (const auto& t : tests) {
         const int before = g_failures;
         std::printf("[ RUN  ] %s\n", t.name);

@@ -368,7 +368,10 @@ private:
             const std::uint32_t count = l[0];
             if (count > 0) HNSW_PREFETCH(vector(l[1]));
             for (std::uint32_t i = 1; i <= count; ++i) {
-                if (i < count) HNSW_PREFETCH(vector(l[i + 1]));
+                if (i < count) {
+                    HNSW_PREFETCH(vector(l[i + 1]));
+                    HNSW_PREFETCH(visited.tags.data() + l[i + 1]);
+                }
                 const std::uint32_t n = l[i];
                 if (!visited.insert(n)) continue;
                 const float d = dist(q, vector(n));

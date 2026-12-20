@@ -133,7 +133,7 @@ private:
 
 PYBIND11_MODULE(_core, m) {
     m.doc() = "HNSW approximate nearest-neighbour search (header-only C++17 core).";
-    m.attr("simd") = hnsw::simd_enabled() ? "avx2" : "scalar";
+    m.attr("simd") = hnsw::simd_name();
 
     py::class_<PyIndex>(m, "Index")
         .def(py::init<std::size_t, const std::string&, std::size_t, std::size_t, std::uint64_t>(), py::arg("dim"),

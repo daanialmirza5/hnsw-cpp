@@ -24,6 +24,9 @@ jobs:
           - name: Linux Clang, AddressSanitizer + UBSan
             os: ubuntu-24.04
             cmake_args: -DCMAKE_CXX_COMPILER=clang++ -DHNSW_SANITIZE=ON -DCMAKE_BUILD_TYPE=Debug -DHNSW_BUILD_BENCH=OFF
+          - name: Linux GCC, -march=native (AVX-512 where the runner has it)
+            os: ubuntu-24.04
+            cmake_args: -DCMAKE_CXX_COMPILER=g++ -DHNSW_NATIVE=ON
           - name: Linux GCC, scalar kernels
             os: ubuntu-24.04
             cmake_args: -DCMAKE_CXX_COMPILER=g++ -DHNSW_AVX2=OFF
