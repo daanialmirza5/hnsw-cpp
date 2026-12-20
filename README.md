@@ -117,7 +117,31 @@ Implementation details:
 
 The [Benchmark workflow](.github/workflows/benchmark.yml) downloads ann-benchmarks datasets,
 builds both libraries' indexes with the same `M` and `ef_construction` on the same machine, and
-sweeps `ef`. Results and plots go in [`docs/BENCHMARK.md`](docs/BENCHMARK.md).
+sweeps `ef`. Everything runs on one thread. Full tables, plots and machine details are in
+[`docs/BENCHMARK.md`](docs/BENCHMARK.md); the raw JSON is in
+[`benchmarks/results/`](benchmarks/results/).
+
+![recall vs QPS on SIFT-1M](docs/sift-128-euclidean.png)
+
+Queries per second at recall@10 ≥ 0.95, M=16, ef_construction=200:
+
+| Dataset | Vectors | hnsw-cpp | hnswlib | Build, hnsw-cpp / hnswlib |
+|---|---:|---:|---:|---:|
+| SIFT (128-d, L2) | 1,000,000 | 7,641 | 6,840 | 249 s / 277 s |
+| GloVe (25-d, cosine) | 1,183,514 | 9,227 | 8,250 | 277 s / 341 s |
+| Fashion-MNIST (784-d, L2) | 60,000 | 10,960 | 11,272 | 22 s / 23 s |
+
+What this does and does not show:
+
+- **Recall matches hnswlib at every `ef`**, to within 0.004. That is the main correctness check
+  on real data: the same algorithm, written independently, finds the same neighbours.
+- **Speed is in the same range as hnswlib.** In this run hnsw-cpp was 1–24% faster on SIFT and
+  GloVe and between 8% slower and 4% faster on Fashion-MNIST. Each number comes from one run on a
+  shared CI machine, so differences under about 10% are within noise.
+- **The first run used AVX2 kernels only.** On an Intel Xeon it came out about 10–15% slower
+  than hnswlib on Fashion-MNIST. hnswlib's `-march=native` build uses AVX-512 on that CPU, so
+  AVX-512 kernels were added before the run above. The two runs landed on different CPUs, so how
+  much of the change came from AVX-512 is not measured.
 
 To run it locally (Linux or macOS):
 
