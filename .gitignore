@@ -1,0 +1,11 @@
+build/
+build-*/
+data/
+results/
+report/
+__pycache__/
+*.pyc
+.venv/
+*.hnsw
+.vscode/
+.idea/

@@ -1,0 +1,85 @@
+name: Benchmark
+
+# Builds hnsw-cpp and hnswlib indexes on public ann-benchmarks datasets and
+# compares recall and single-thread query speed. Each dataset runs as its own
+# job; inside a job both libraries run one after the other on the same machine.
+on:
+  workflow_dispatch:
+    inputs:
+      M:
+        description: Links per element
+        default: "16"
+      ef_construction:
+        description: Beam width while building
+        default: "200"
+
+permissions:
+  contents: read
+
+jobs:
+  bench:
+    name: ${{ matrix.dataset }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        dataset: [sift-128-euclidean, glove-25-angular, fashion-mnist-784-euclidean]
+    env:
+      DATASET: ${{ matrix.dataset }}
+      M: ${{ inputs.M }}
+      EFC: ${{ inputs.ef_construction }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Python dependencies
+        run: pip install -r scripts/requirements.txt
+      - name: Build
+        run: |
+          cmake -S . -B build -DHNSW_NATIVE=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --parallel --target hnsw_bench
+      - name: Download and convert dataset
+        run: python scripts/prepare_dataset.py "$DATASET" --out data
+      - name: hnsw-cpp
+        run: |
+          mkdir -p results
+          METRIC=$(python -c "import json; print(json.load(open('data/$DATASET/meta.json'))['metric'])")
+          ./build/hnsw_bench --name "$DATASET" --metric "$METRIC" --M "$M" --efc "$EFC" \
+            --base "data/$DATASET/base.fbin" --query "data/$DATASET/query.fbin" --gt "data/$DATASET/gt.ibin" \
+            --out "results/$DATASET.hnsw-cpp.json"
+      - name: hnswlib
+        run: python scripts/run_hnswlib.py "data/$DATASET" --M "$M" --efc "$EFC" --out "results/$DATASET.hnswlib.json"
+      - name: Record machine
+        run: python scripts/machine_info.py > "results/$DATASET.machine.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: results-${{ matrix.dataset }}
+          path: results/
+
+  report:
+    needs: bench
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r scripts/requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: results-*
+          merge-multiple: true
+          path: benchmarks/results
+      - name: Write report
+        run: |
+          python scripts/report.py benchmarks/results --docs docs
+          cat docs/BENCHMARK.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-report
+          path: |
+            benchmarks/results/
+            docs/BENCHMARK.md
+            docs/*.png

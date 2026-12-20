@@ -1,0 +1,76 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux GCC (AVX2)
+            os: ubuntu-24.04
+            cmake_args: -DCMAKE_CXX_COMPILER=g++
+          - name: Linux Clang (AVX2)
+            os: ubuntu-24.04
+            cmake_args: -DCMAKE_CXX_COMPILER=clang++
+          - name: Linux Clang, AddressSanitizer + UBSan
+            os: ubuntu-24.04
+            cmake_args: -DCMAKE_CXX_COMPILER=clang++ -DHNSW_SANITIZE=ON -DCMAKE_BUILD_TYPE=Debug -DHNSW_BUILD_BENCH=OFF
+          - name: Linux GCC, scalar kernels
+            os: ubuntu-24.04
+            cmake_args: -DCMAKE_CXX_COMPILER=g++ -DHNSW_AVX2=OFF
+          - name: macOS arm64 (scalar kernels)
+            os: macos-latest
+            cmake_args: ""
+          - name: Windows MSVC (AVX2)
+            os: windows-latest
+            cmake_args: ""
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S . -B build ${{ matrix.cmake_args }}
+      - name: Build
+        run: cmake --build build --config Release --parallel
+      - name: Test
+        run: ctest --test-dir build -C Release --output-on-failure
+
+  benchmark-smoke:
+    name: Benchmark pipeline (synthetic data)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Python dependencies
+        run: pip install -r scripts/requirements.txt
+      - name: Build
+        run: |
+          cmake -S . -B build -DHNSW_NATIVE=ON
+          cmake --build build --parallel --target hnsw_bench
+      - name: Run both implementations on a small random dataset
+        run: |
+          python scripts/make_synthetic.py --out data/synthetic --n 20000 --dim 32
+          mkdir -p results
+          ./build/hnsw_bench --name synthetic --base data/synthetic/base.fbin --query data/synthetic/query.fbin \
+            --gt data/synthetic/gt.ibin --metric l2 --ef 10,40,160 --out results/synthetic.hnsw-cpp.json
+          python scripts/run_hnswlib.py data/synthetic --ef 10,40,160 --out results/synthetic.hnswlib.json
+          python scripts/machine_info.py > results/synthetic.machine.json
+          python scripts/report.py results --docs report
+      - name: Check recall
+        run: |
+          python - <<'EOF'
+          import json
+          r = json.load(open("results/synthetic.hnsw-cpp.json"))
+          best = max(p["recall"] for p in r["sweep"])
+          print("best recall@10:", best)
+          assert best >= 0.98, best
+          EOF
