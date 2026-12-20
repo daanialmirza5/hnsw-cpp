@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <fstream>
 #include <random>
 #include <set>
 #include <string>
@@ -230,9 +231,8 @@ void test_save_load_roundtrip() {
 void test_load_rejects_bad_file() {
     const std::string path = "not_an_index.bin";
     {
-        std::FILE* f = std::fopen(path.c_str(), "wb");
-        std::fputs("hello world, definitely not an index", f);
-        std::fclose(f);
+        std::ofstream f(path, std::ios::binary);
+        f << "hello world, definitely not an index";
     }
     bool threw = false;
     try {
