@@ -1,0 +1,26 @@
+[build-system]
+requires = ["scikit-build-core>=0.10", "pybind11>=2.13"]
+build-backend = "scikit_build_core.build"
+
+[project]
+name = "hnsw-cpp"
+version = "0.1.0"
+description = "Python bindings for a header-only C++17 HNSW vector index"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+dependencies = ["numpy>=1.23"]
+
+[project.optional-dependencies]
+test = ["pytest>=8"]
+
+[project.urls]
+Source = "https://github.com/daanialmirza5/hnsw-cpp"
+
+[tool.scikit-build]
+minimum-version = "0.10"
+wheel.packages = ["python/hnsw_cpp"]
+cmake.build-type = "Release"
+
+[tool.pytest.ini_options]
+testpaths = ["python/tests"]

@@ -16,26 +16,38 @@ add_library(hnsw::hnsw ALIAS hnsw)
 target_include_directories(hnsw INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_compile_features(hnsw INTERFACE cxx_std_17)
 
-# Warnings and CPU flags shared by the tests and the benchmark.
+# CPU flags: which SIMD kernels get compiled in.
+add_library(hnsw_cpu INTERFACE)
+string(TOLOWER "${CMAKE_SYSTEM_PROCESSOR}" _cpu)
+if(HNSW_NATIVE AND NOT MSVC)
+  # Same flag hnswlib's pip build uses, so benchmark comparisons are like for like.
+  target_compile_options(hnsw_cpu INTERFACE -march=native)
+elseif(HNSW_AVX2 AND _cpu MATCHES "x86_64|amd64")
+  if(MSVC)
+    target_compile_options(hnsw_cpu INTERFACE /arch:AVX2)
+  else()
+    target_compile_options(hnsw_cpu INTERFACE -mavx2 -mfma)
+  endif()
+endif()
+
+# Python package (built by scikit-build-core via `pip install .`).
+if(SKBUILD)
+  find_package(Python REQUIRED COMPONENTS Interpreter Development.Module)
+  find_package(pybind11 CONFIG REQUIRED)
+  pybind11_add_module(_core MODULE python/bindings.cpp)
+  target_link_libraries(_core PRIVATE hnsw hnsw_cpu)
+  install(TARGETS _core DESTINATION hnsw_cpp)
+  return()
+endif()
+
+# Warnings (and optional sanitizers) for our own tests, example and benchmark.
 add_library(hnsw_flags INTERFACE)
+target_link_libraries(hnsw_flags INTERFACE hnsw_cpu)
 if(MSVC)
   target_compile_options(hnsw_flags INTERFACE /W4 /permissive- /EHsc)
 else()
   target_compile_options(hnsw_flags INTERFACE -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wno-sign-conversion)
 endif()
-
-string(TOLOWER "${CMAKE_SYSTEM_PROCESSOR}" _cpu)
-if(HNSW_NATIVE AND NOT MSVC)
-  # Same flag hnswlib's pip build uses, so benchmark comparisons are like for like.
-  target_compile_options(hnsw_flags INTERFACE -march=native)
-elseif(HNSW_AVX2 AND _cpu MATCHES "x86_64|amd64")
-  if(MSVC)
-    target_compile_options(hnsw_flags INTERFACE /arch:AVX2)
-  else()
-    target_compile_options(hnsw_flags INTERFACE -mavx2 -mfma)
-  endif()
-endif()
-
 if(HNSW_SANITIZE AND NOT MSVC)
   target_compile_options(hnsw_flags INTERFACE -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all)
   target_link_options(hnsw_flags INTERFACE -fsanitize=address,undefined)

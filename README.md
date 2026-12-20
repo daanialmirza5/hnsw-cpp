@@ -19,6 +19,7 @@ tested against exact search, and benchmarked against [hnswlib](https://github.co
 | [`include/hnsw/brute_force.hpp`](include/hnsw/brute_force.hpp) | Exact k-NN, used as ground truth in tests and as the speed baseline |
 | [`tests/test_hnsw.cpp`](tests/test_hnsw.cpp) | 15 tests: recall vs exact search, graph invariants, save/load, concurrency, edge cases |
 | [`bench/bench.cpp`](bench/bench.cpp) | Builds an index from `.fbin` files and sweeps `ef`: recall@k, QPS, p50/p99 latency |
+| [`python/`](python/) | Python bindings (pybind11): NumPy in and out, multi-threaded batch search |
 | [`scripts/`](scripts/) | Dataset download and conversion, the hnswlib run, report and plots |
 
 No dependencies beyond the standard library.
@@ -44,6 +45,30 @@ hnsw::Index loaded = hnsw::Index::load("my.hnsw");
 The full program is [`examples/quickstart.cpp`](examples/quickstart.cpp); CI builds and runs it.
 For cosine similarity, L2-normalise your vectors and use `Metric::InnerProduct`.
 
+### From Python
+
+```bash
+pip install "git+https://github.com/daanialmirza5/hnsw-cpp"   # builds from source; needs a C++17 compiler
+```
+
+```python
+import numpy as np
+import hnsw_cpp
+
+data = np.random.default_rng(0).standard_normal((100_000, 128), dtype=np.float32)
+index = hnsw_cpp.Index(dim=128, metric="l2", M=16, ef_construction=200)
+index.add(data)                                          # returns the new ids
+
+ids, distances = index.search(data[:1000], k=10, ef=64)  # each (1000, 10), closest first
+index.save("my.hnsw"); index = hnsw_cpp.Index.load("my.hnsw")
+```
+
+Batch search releases the GIL and spreads queries across threads (`num_threads=0` uses all
+cores). That is safe because the C++ `search` is thread-safe. A reader-writer lock stops `add` from
+running at the same time as a search from another Python thread. The bindings are in
+[`python/bindings.cpp`](python/bindings.cpp), with 13 pytest tests in
+[`python/tests`](python/tests).
+
 ## Build and test
 
 ```bash
@@ -56,8 +81,8 @@ CMake options: `HNSW_AVX2` (default on, x86-64 only), `HNSW_NATIVE` (`-march=nat
 `HNSW_SANITIZE` (AddressSanitizer + UBSan).
 
 CI runs the tests on Linux with GCC and Clang, with AddressSanitizer + UBSan, with the scalar
-kernels only, on macOS arm64 and on Windows with MSVC. It also runs the whole benchmark pipeline
-on a small random dataset.
+kernels only, on macOS arm64 and on Windows with MSVC. It builds and tests the Python package on
+all three operating systems, and it runs the whole benchmark pipeline on a small random dataset.
 
 ## How it works
 
