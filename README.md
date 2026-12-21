@@ -10,6 +10,12 @@ tested against exact search, and benchmarked against [hnswlib](https://github.co
 > Malkov & Yashunin, *Efficient and robust approximate nearest neighbor search using Hierarchical
 > Navigable Small World graphs*, IEEE TPAMI 2020. [arXiv:1603.09320](https://arxiv.org/abs/1603.09320)
 
+**Result:** the same recall as hnswlib at every `ef` (within 0.004) on SIFT-1M, GloVe-25 and
+Fashion-MNIST, at a similar speed: 7,641 vs 6,840 queries per second at recall@10 0.95 on SIFT-1M,
+one thread. Details and caveats in [Benchmark](#benchmark).
+
+![recall vs QPS on SIFT-1M](docs/sift-128-euclidean.png)
+
 ## What is in it
 
 | | |
@@ -120,8 +126,6 @@ builds both libraries' indexes with the same `M` and `ef_construction` on the sa
 sweeps `ef`. Everything runs on one thread. Full tables, plots and machine details are in
 [`docs/BENCHMARK.md`](docs/BENCHMARK.md); the raw JSON is in
 [`benchmarks/results/`](benchmarks/results/).
-
-![recall vs QPS on SIFT-1M](docs/sift-128-euclidean.png)
 
 Queries per second at recall@10 ≥ 0.95, M=16, ef_construction=200:
 
